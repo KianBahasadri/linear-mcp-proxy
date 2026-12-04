@@ -1,0 +1,79 @@
+apiVersion: apps/v1
+kind: Deployment
+metadata:
+  name: linear-mcp
+  namespace: linear-mcp
+spec:
+  replicas: 1
+  strategy: {type: Recreate}
+  selector:
+    matchLabels: {app: linear-mcp}
+  template:
+    metadata:
+      labels: {app: linear-mcp}
+    spec:
+      serviceAccountName: linear-mcp
+      automountServiceAccountToken: false
+      securityContext:
+        runAsNonRoot: true
+        runAsUser: 10001
+        runAsGroup: 10001
+        fsGroup: 10001
+        supplementalGroupsPolicy: Strict
+        seccompProfile: {type: RuntimeDefault}
+      containers:
+        - name: linear-mcp
+          image: ghcr.io/kianbahasadri/linear-mcp-proxy:main
+          securityContext:
+            allowPrivilegeEscalation: false
+            readOnlyRootFilesystem: true
+            capabilities: {drop: [ALL]}
+          envFrom:
+            - secretRef: {name: linear-mcp-secrets}
+          resources:
+            requests: {cpu: 25m, memory: 64Mi}
+            limits: {cpu: 250m, memory: 256Mi}
+          readinessProbe:
+            exec: {command: [python, -m, linear_mcp, --healthcheck]}
+            initialDelaySeconds: 2
+            periodSeconds: 5
+            timeoutSeconds: 3
+          livenessProbe:
+            exec: {command: [python, -m, linear_mcp, --healthcheck]}
+            initialDelaySeconds: 10
+            periodSeconds: 15
+            timeoutSeconds: 3
+        - name: cloudflared
+          image: docker.io/cloudflare/cloudflared:2026.11.0@sha256:b94b96edf2c9c4360f8879c8580cfaa99077f19c849ec595ca2f711b27d4f344
+          args:
+            - tunnel
+            - --no-autoupdate
+            - --edge-ip-version
+            - "4"
+            - --protocol
+            - http2
+            - --metrics
+            - 0.0.0.0:2000
+            - run
+            - --token-file
+            - /etc/cloudflare/token
+          securityContext:
+            allowPrivilegeEscalation: false
+            readOnlyRootFilesystem: true
+            capabilities: {drop: [ALL]}
+          resources:
+            requests: {cpu: 25m, memory: 64Mi}
+            limits: {cpu: 250m, memory: 128Mi}
+          readinessProbe:
+            httpGet: {path: /ready, port: 2000}
+            periodSeconds: 5
+            timeoutSeconds: 2
+          volumeMounts:
+            - {name: tunnel, mountPath: /etc/cloudflare, readOnly: true}
+      volumes:
+        - name: tunnel
+          secret:
+            secretName: linear-mcp-tunnel
+            defaultMode: 0440
+            items:
+              - {key: token, path: token}

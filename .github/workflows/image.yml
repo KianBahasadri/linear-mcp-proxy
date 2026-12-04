@@ -1,0 +1,84 @@
+name: image
+
+on:
+  workflow_run:
+    workflows: ["test"]
+    types: [completed]
+  workflow_dispatch:
+
+permissions:
+  contents: read
+
+concurrency:
+  group: linear-mcp-proxy-image
+  cancel-in-progress: true
+
+jobs:
+  image:
+    if: >-
+      github.repository == 'KianBahasadri/linear-mcp-proxy' &&
+      (
+        (github.event_name == 'workflow_dispatch' && github.ref == 'refs/heads/main') ||
+        (github.event_name == 'workflow_run' &&
+         github.event.workflow_run.head_branch == 'main' &&
+         github.event.workflow_run.event != 'pull_request' &&
+         github.event.workflow_run.conclusion == 'success')
+      )
+    runs-on: ubuntu-24.04
+    timeout-minutes: 15
+    permissions:
+      contents: read
+      packages: write
+    env:
+      IMAGE: ghcr.io/kianbahasadri/linear-mcp-proxy
+      TARGET_SHA: ${{ github.event_name == 'workflow_run' && github.event.workflow_run.head_sha || github.sha }}
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          ref: ${{ env.TARGET_SHA }}
+      - uses: docker/setup-buildx-action@v4
+      - name: Build image
+        uses: docker/build-push-action@v7
+        with:
+          context: .
+          file: Dockerfile
+          tags: ${{ env.IMAGE }}:${{ env.TARGET_SHA }}
+          load: true
+          push: false
+          provenance: false
+          cache-from: type=gha,scope=linear-mcp-proxy
+      - name: Verify restricted non-root container
+        run: |
+          timeout 60s docker run --rm \
+            --user 10001:10001 \
+            --network none \
+            --read-only \
+            --cap-drop ALL \
+            --security-opt no-new-privileges \
+            "$IMAGE:$TARGET_SHA" python -c '
+              import os
+              assert os.getuid() == 10001, os.getuid()
+              import linear_mcp.server, linear_mcp.passcode, linear_mcp.access
+              print("restricted container smoke check ok")
+            '
+      - name: Log in to GHCR
+        uses: docker/login-action@v4
+        with:
+          registry: ghcr.io
+          username: ${{ github.actor }}
+          password: ${{ github.token }}
+      - name: Publish tested image
+        id: push
+        uses: docker/build-push-action@v7
+        with:
+          context: .
+          file: Dockerfile
+          tags: |
+            ${{ env.IMAGE }}:${{ env.TARGET_SHA }}
+            ${{ env.IMAGE }}:main
+          push: true
+          provenance: false
+          cache-from: type=gha,scope=linear-mcp-proxy
+          cache-to: type=gha,scope=linear-mcp-proxy,mode=max
+      - name: Print pinned digest
+        run: echo "Published ${{ env.IMAGE }}@${{ steps.push.outputs.digest }}"

@@ -1,19 +1,20 @@
 # linear-mcp-proxy
 
-A thin, hardened Streamable HTTP Model Context Protocol (MCP) proxy for Linear, designed for self-hosting (e.g., on Kubernetes behind Cloudflare Tunnel and Cloudflare Access).
+A thin, hardened Streamable HTTP Model Context Protocol (MCP) proxy for Linear designed for Guaranine K3s behind Cloudflare Tunnel and Cloudflare Access.
 
-## Goals
+## Quickstart
 
-- **Server-side link assembly:** Accept structured link fields or shortcodes and assemble clickable `https://` Markdown links and Linear attachments server-side.
-- **Clean MCP tool annotations:** Mark read tools `readOnlyHint: true`, create/update/patch tools `destructiveHint: false`, and omit destructive delete/admin operations.
-- **Batched mutations:** Collapse multi-issue schedule/project updates into single-call `batch_mutate_issues` requests.
-- **Defense-in-depth authentication:**
-  1. **Obfuscated public path** (opaque URL token not leaked in DNS/CT logs, uniform `404` for unknown paths).
-  2. **Cloudflare Access Managed OAuth** at the edge + **in-pod `Cf-Access-Jwt-Assertion` verification** (`RS256` JWKS, `iss`, `aud`, `exp`, exact allowed email).
-  3. **Per-request rolling session passcode** minted locally via a browser bookmarklet (asymmetric signed timestamp token where the server holds only the public key; valid for 8 hours from first use and immediately invalidated when superseded).
-  4. **Google egress IP allowlisting + request/distinct-IP rate limiting** and circuit breaking.
-  5. **Scoped Linear Personal API Key** (`read` + `write`, no `admin`), stored outside Git in cluster Secrets.
+```bash
+uv venv .venv && uv pip install --python .venv/bin/python -r requirements.txt -r requirements-dev.txt
+.venv/bin/pytest -v
 
-## Status
+./linear-mcp init --zone <your-zone> --email <your-email>
+# Save Cloudflare API token to ~/.local/state/linear-mcp/cloudflare-api-token (chmod 600)
+# Save scoped Linear API key to ~/.local/state/linear-mcp/linear-api-key (chmod 600)
+./linear-mcp cloudflare-setup
+./linear-mcp deploy --image ghcr.io/kianbahasadri/linear-mcp-proxy@sha256:<digest>
+./linear-mcp bookmarklet
+./linear-mcp status
+```
 
-Initial repository setup — implementation and Kubernetes manifests coming next.
+See [docs/README.md](docs/README.md) for architecture, security layers, rolling passcodes, MCP tools, and deployment details.
