@@ -254,7 +254,13 @@ def cmd_status(_args: argparse.Namespace) -> int:
     root_url = f"https://{cfg['host']}/"
     mcp_url = f"https://{cfg['host']}/{cfg['opaque_path_token']}/mcp"
     for label, url, method in (("Root probe", root_url, "GET"), ("Unauth MCP probe", mcp_url, "POST")):
-        req = Request(url, method=method, data=b"{}" if method == "POST" else None, headers={"Content-Type": "application/json"})
+        headers = {
+            "User-Agent": "linear-mcp-proxy-probe/1",
+            "Accept": "application/json, text/event-stream",
+        }
+        if method == "POST":
+            headers["Content-Type"] = "application/json"
+        req = Request(url, method=method, data=b"{}" if method == "POST" else None, headers=headers)
         try:
             with urlopen(req, timeout=10) as resp:
                 print(f"{label}: HTTP {resp.status} (unexpected open response!)")
