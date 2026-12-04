@@ -50,17 +50,11 @@ jobs:
       - name: Verify restricted non-root container
         run: |
           timeout 60s docker run --rm \
-            --user 10001:10001 \
             --network none \
             --read-only \
             --cap-drop ALL \
             --security-opt no-new-privileges \
-            "$IMAGE:$TARGET_SHA" python -c '
-              import os
-              assert os.getuid() == 10001, os.getuid()
-              import linear_mcp.server, linear_mcp.passcode, linear_mcp.access
-              print("restricted container smoke check ok")
-            '
+            "$IMAGE:$TARGET_SHA" python -c 'import os, linear_mcp.server, linear_mcp.passcode, linear_mcp.access; assert os.getuid() == 10001, os.getuid(); print("restricted container smoke check ok")'
       - name: Log in to GHCR
         uses: docker/login-action@v4
         with:

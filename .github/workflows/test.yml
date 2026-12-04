@@ -25,4 +25,4 @@ jobs:
           bash -n linear-mcp
           python3 -m py_compile src/linear_mcp/*.py scripts/*.py tests/*.py
       - name: Run unit tests
-        run: timeout 120s pytest -v
+        run: timeout 120s pytest -v < /dev/null
