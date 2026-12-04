@@ -164,6 +164,7 @@ def setup(
     host: str,
     opaque_path_token: str,
     allowed_email: str,
+    allowed_oauth_redirect_uris: tuple[str, ...] = (),
     enforce_google_asn: bool = False,
     configure_waf: bool = True,
 ) -> tuple[dict[str, Any], str]:
@@ -199,6 +200,14 @@ def setup(
     else:
         policy = api.call("PUT", f"{policies_path}/{policy['id']}", desired_policy)
 
+    dcr_config: dict[str, Any] = {
+        "enabled": True,
+        "allow_any_on_localhost": False,
+        "allow_any_on_loopback": False,
+    }
+    if allowed_oauth_redirect_uris:
+        dcr_config["allowed_uris"] = list(allowed_oauth_redirect_uris)
+
     apps_path = f"{account}/access/apps"
     app_settings: dict[str, Any] = {
         "name": APP_NAME,
@@ -207,7 +216,10 @@ def setup(
         "session_duration": "8h",
         "app_launcher_visible": False,
         "http_only_cookie_attribute": True,
-        "oauth_configuration": {"enabled": True},
+        "oauth_configuration": {
+            "enabled": True,
+            "dynamic_client_registration": dcr_config,
+        },
         "policies": [{"id": policy["id"]}],
     }
     if allowed_idps:

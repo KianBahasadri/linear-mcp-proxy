@@ -90,6 +90,7 @@ def test_cloudflare_setup_managed_oauth_tunnel_and_waf():
         host="abc12345def67890.example.com",
         opaque_path_token="x" * 40,
         allowed_email="Owner@Example.com",
+        allowed_oauth_redirect_uris=("https://oauth-redirect.example.com/r/abc",),
         enforce_google_asn=True,
         configure_waf=True,
     )
@@ -98,7 +99,15 @@ def test_cloudflare_setup_managed_oauth_tunnel_and_waf():
     assert meta["audience"] == "f" * 64
 
     app_post = next(body for m, p, body in calls if m == "POST" and p.endswith("/access/apps"))
-    assert app_post["oauth_configuration"] == {"enabled": True}
+    assert app_post["oauth_configuration"] == {
+        "enabled": True,
+        "dynamic_client_registration": {
+            "enabled": True,
+            "allow_any_on_localhost": False,
+            "allow_any_on_loopback": False,
+            "allowed_uris": ["https://oauth-redirect.example.com/r/abc"],
+        },
+    }
     assert app_post["type"] == "self_hosted"
     assert app_post["allowed_idps"] == ["idp-google"]
     assert app_post["auto_redirect_to_identity"] is True

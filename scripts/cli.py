@@ -163,6 +163,11 @@ def cmd_rotate_passcode_key(_args: argparse.Namespace) -> int:
 def cmd_cloudflare_setup(args: argparse.Namespace) -> int:
     op_dir = operator_dir()
     cfg = load_config(op_dir)
+    uris = list(cfg.get("allowed_oauth_redirect_uris") or [])
+    if args.oauth_redirect_uri:
+        uris = [u.strip() for u in args.oauth_redirect_uri if u.strip()]
+        cfg["allowed_oauth_redirect_uris"] = uris
+        write_private_file(op_dir / "config.json", json.dumps(cfg, indent=2) + "\n", mode=0o600)
     cf_token = read_private_file(op_dir / "cloudflare-api-token").strip()
     api = cf.CloudflareAPI(cf_token)
     metadata, tunnel_token = cf.setup(
@@ -171,6 +176,7 @@ def cmd_cloudflare_setup(args: argparse.Namespace) -> int:
         host=cfg["host"],
         opaque_path_token=cfg["opaque_path_token"],
         allowed_email=cfg["allowed_email"],
+        allowed_oauth_redirect_uris=tuple(uris),
         enforce_google_asn=args.enforce_google_asn,
         configure_waf=not args.skip_waf,
     )
@@ -298,6 +304,8 @@ def build_parser() -> argparse.ArgumentParser:
     p_rot.set_defaults(func=cmd_rotate_passcode_key)
 
     p_cf = sub.add_parser("cloudflare-setup", help="Configure Cloudflare Access Managed OAuth, Tunnel, DNS, and WAF")
+    p_cf.add_argument("--oauth-redirect-uri", action="append", default=[],
+                      help="Allowlisted OAuth redirect URI for Managed OAuth DCR (repeatable; saved to config.json)")
     p_cf.add_argument("--enforce-google-asn", action="store_true", help="Also enforce Google AS15169 in Cloudflare WAF")
     p_cf.add_argument("--skip-waf", action="store_true", help="Skip Cloudflare custom WAF rule setup")
     p_cf.set_defaults(func=cmd_cloudflare_setup)

@@ -14,11 +14,11 @@ The `./linear-mcp` shell wrapper runs `scripts/cli.py` (preferring `.venv/bin/py
    - `~/.local/state/linear-mcp/linear-api-key` — Dedicated Linear Personal API Key (`read` + `write`, no `admin`).
 3. **Provision Cloudflare Tunnel, Access Managed OAuth, DNS, and WAF:**
    ```bash
-   ./linear-mcp cloudflare-setup
+   ./linear-mcp cloudflare-setup --oauth-redirect-uri "<client-redirect-uri>"
    # Later, once Google ASN 15169 egress is confirmed:
    ./linear-mcp cloudflare-setup --enforce-google-asn
    ```
-   Writes `cloudflare.json` (`issuer`, `audience`, resource IDs) and `tunnel-token` (`0600`) in the operator directory. Pass `--skip-waf` if managing WAF rules manually.
+   Saves the allowlisted redirect URI(s) in `config.json`, writes `cloudflare.json` (`issuer`, `audience`, resource IDs) and `tunnel-token` (`0600`) in the operator directory. Pass `--skip-waf` if managing WAF rules manually.
 4. **Deploy to Guaranine K3s:**
    ```bash
    ./linear-mcp deploy --image ghcr.io/kianbahasadri/linear-mcp-proxy@sha256:<digest>
