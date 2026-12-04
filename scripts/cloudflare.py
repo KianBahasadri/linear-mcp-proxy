@@ -182,6 +182,10 @@ def setup(
     if not re.fullmatch(r"[a-z0-9-]+\.cloudflareaccess\.com", auth_domain):
         raise ValueError("Set up Cloudflare Zero Trust (auth_domain) for this account first")
 
+    idps = list(api.list(f"{account}/access/identity_providers"))
+    google_idp = next((p for p in idps if p.get("type") == "google" and p.get("id")), None)
+    allowed_idps = [google_idp["id"]] if google_idp else []
+
     policies_path = f"{account}/access/policies"
     desired_policy = {
         "name": POLICY_NAME,
@@ -206,6 +210,9 @@ def setup(
         "oauth_configuration": {"enabled": True},
         "policies": [{"id": policy["id"]}],
     }
+    if allowed_idps:
+        app_settings["allowed_idps"] = allowed_idps
+        app_settings["auto_redirect_to_identity"] = True
     app = _one((a for a in api.list(apps_path) if a.get("domain") == host), host)
     if not app:
         app = api.call("POST", apps_path, app_settings)
@@ -251,7 +258,8 @@ def setup(
     elif dns.get("content") != target or dns.get("type") != "CNAME" or not dns.get("proxied"):
         raise ValueError(f"Existing DNS record for {host} points to a different target")
 
-    waf_info: dict[str, Any] = {"configured": False}
+    waf_expr = build_waf_expression(host, opaque_path_token, enforce_google_asn=enforce_google_asn)
+    waf_info: dict[str, Any] = {"configured": False, "expression": waf_expr}
     if configure_waf:
         waf_result = _upsert_waf_rule(
             api, zone_id, host, opaque_path_token, enforce_google_asn=enforce_google_asn
@@ -266,6 +274,7 @@ def setup(
         "tunnel_id": tunnel["id"],
         "issuer": f"https://{auth_domain}",
         "audience": aud,
+        "allowed_idps": allowed_idps,
         "waf": waf_info,
     }
     return metadata, tunnel_token

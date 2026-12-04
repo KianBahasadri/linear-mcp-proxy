@@ -58,6 +58,8 @@ def test_cloudflare_setup_managed_oauth_tunnel_and_waf():
         def list(self, path: str, **_filters):
             if path == "/zones":
                 return [{"id": "zone-1", "name": "example.com", "status": "active", "account": {"id": "a" * 32}}]
+            if path.endswith("/access/identity_providers"):
+                return [{"id": "idp-otp", "type": "onetimepin"}, {"id": "idp-google", "type": "google"}]
             return []
 
         def call(self, method: str, path: str, body=None):
@@ -98,6 +100,8 @@ def test_cloudflare_setup_managed_oauth_tunnel_and_waf():
     app_post = next(body for m, p, body in calls if m == "POST" and p.endswith("/access/apps"))
     assert app_post["oauth_configuration"] == {"enabled": True}
     assert app_post["type"] == "self_hosted"
+    assert app_post["allowed_idps"] == ["idp-google"]
+    assert app_post["auto_redirect_to_identity"] is True
 
     waf_expr = meta["waf"]["expression"]
     assert "ip.src.asnum ne 15169" in waf_expr
