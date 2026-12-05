@@ -4,7 +4,7 @@ from __future__ import annotations
 
 import pytest
 
-from linear_mcp.links import assemble_structured_link, build_https_url, expand_markdown_links
+from linear_mcp.links import assemble_structured_link, build_https_url, expand_markdown_links, extract_https_urls
 
 
 def test_expand_markdown_links_and_shortcodes():
@@ -55,3 +55,20 @@ def test_optional_allowed_link_hosts_enforcement():
     assert build_https_url("onq.queensu.ca", "/d2l", allowed_hosts=("onq.queensu.ca",)) == "https://onq.queensu.ca/d2l"
     with pytest.raises(ValueError):
         build_https_url("evil.example.com", "/", allowed_hosts=("onq.queensu.ca",))
+
+
+def test_extract_https_urls():
+    text = (
+        "Check [Teams](https://teams.microsoft.com/l/chat/19:abc@thread.v2/conversations?tenantId=123), "
+        "visit (https://ventus.queensu.ca/student/). "
+        "Also [Wiki](https://en.wikipedia.org/wiki/Foo_(bar))[Quiz](https://onq.queensu.ca/d2l/lms/quizzing/user/quiz_summary.d2l?ou=1&qi=2) "
+        "and <https://ventus.queensu.ca/student/> and http://insecure.example.com/ignored."
+    )
+    assert extract_https_urls(text) == [
+        "https://teams.microsoft.com/l/chat/19:abc@thread.v2/conversations?tenantId=123",
+        "https://ventus.queensu.ca/student/",
+        "https://en.wikipedia.org/wiki/Foo_(bar)",
+        "https://onq.queensu.ca/d2l/lms/quizzing/user/quiz_summary.d2l?ou=1&qi=2",
+    ]
+    assert extract_https_urls("") == []
+    assert extract_https_urls("no urls here") == []

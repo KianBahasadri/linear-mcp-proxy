@@ -6,7 +6,7 @@
 
 | Tool | `readOnlyHint` | `idempotentHint` | Purpose |
 | --- | --- | --- | --- |
-| `read_workspace` | `true` | `true` | Returns teams (states + labels), active projects (with `symphonyEnrolled` flag), and optionally filtered issues in one round-trip. |
+| `read_workspace` | `true` | `true` | Returns teams (states + labels), active projects (with `symphonyEnrolled` flag), and optionally filtered issues (including `attachments` and non-duplicate `descriptionUrls` extracted from each issue's description for client tool-output URL provenance) in one round-trip. |
 | `get_issue` | `true` | `true` | Full issue details by UUID or identifier (`KIAN-123`): description, metadata, parent/children, relations, attachments, and comments. |
 | `get_document` | `true` | `true` | Fetches one document by ID/slug, or lists documents filtered by `project`/`query` when `id` is omitted. |
 | `batch_mutate_issues` | `false` | `false` | Runs up to `MAX_BATCH_OPS` (default 25) `create`/`update` operations in one call, resolving team/project/state/label names, creating attachments (`links`), comments, and `blockedBy`/`blocks` relations. Individual operation failures are reported inline without aborting the batch. |

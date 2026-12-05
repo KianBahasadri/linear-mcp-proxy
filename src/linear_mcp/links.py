@@ -7,6 +7,7 @@ import re
 
 HOST_LABEL_RE = re.compile(r"^[a-z0-9](?:[a-z0-9-]{0,61}[a-z0-9])?$")
 LINK_TOKEN_RE = re.compile(r"\[\[([^|\[\]\r\n]+)\|([^\[\]\r\n]+)\]\]")
+HTTPS_URL_RE = re.compile(r"https://[^\s<>\"'`\[\]]+", re.IGNORECASE)
 FORBIDDEN_URL_CHARS = set(" \t\r\n<>\"'\\`()[]")
 BLOCKED_HOST_SUFFIXES = (".local", ".localhost", ".internal", ".lan", ".home", ".arpa", ".invalid")
 
@@ -122,3 +123,24 @@ def assemble_structured_link(item: dict, *, allowed_hosts: tuple[str, ...] = ())
     if isinstance(subtitle, str) and subtitle.strip():
         result["subtitle"] = subtitle.strip()
     return result
+
+
+def extract_https_urls(text: str) -> list[str]:
+    """Extract unique https:// URLs from Markdown or plain text in appearance order."""
+    if "://" not in text:
+        return []
+    urls: list[str] = []
+    seen: set[str] = set()
+    for match in HTTPS_URL_RE.finditer(text):
+        url = match.group(0)
+        while url:
+            if url[-1] in ".,;:!?":
+                url = url[:-1]
+            elif url[-1] == ")" and url.count(")") > url.count("("):
+                url = url[:-1]
+            else:
+                break
+        if len(url) > len("https://") and url not in seen:
+            seen.add(url)
+            urls.append(url)
+    return urls

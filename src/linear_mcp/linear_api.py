@@ -8,7 +8,7 @@ from typing import Any, Callable
 from urllib.error import HTTPError, URLError
 from urllib.request import Request, urlopen
 
-from linear_mcp.links import assemble_structured_link, expand_markdown_links
+from linear_mcp.links import assemble_structured_link, expand_markdown_links, extract_https_urls
 
 LINEAR_HTTP_TIMEOUT_SECONDS = 15
 UUID_RE = re.compile(r"^[0-9a-fA-F]{8}-[0-9a-fA-F]{4}-[0-9a-fA-F]{4}-[0-9a-fA-F]{4}-[0-9a-fA-F]{12}$")
@@ -191,10 +191,11 @@ class LinearClient:
             query($first: Int!, $filter: IssueFilter) {
               issues(first: $first, filter: $filter, orderBy: updatedAt) {
                 nodes {
-                  id identifier title priority estimate dueDate updatedAt url
+                  id identifier title description priority estimate dueDate updatedAt url
                   state { id name type }
                   project { id name }
                   labels(first: 20) { nodes { id name } }
+                  attachments(first: 20) { nodes { title url } }
                 }
               }
             }
@@ -202,22 +203,36 @@ class LinearClient:
             {"first": capped_limit, "filter": flt or None},
         )
         issues = (data.get("issues") or {}).get("nodes") or []
-        result["issues"] = [
-            {
-                "id": item["id"],
-                "identifier": item["identifier"],
-                "title": item["title"],
-                "state": (item.get("state") or {}).get("name"),
-                "priority": item.get("priority"),
-                "estimate": item.get("estimate"),
-                "dueDate": item.get("dueDate"),
-                "project": (item.get("project") or {}).get("name"),
-                "labels": [lb["name"] for lb in (item.get("labels") or {}).get("nodes") or []],
-                "updatedAt": item.get("updatedAt"),
-                "url": item.get("url"),
-            }
-            for item in issues
-        ]
+        formatted_issues: list[dict[str, Any]] = []
+        for item in issues:
+            attachments = [
+                {"title": att.get("title") or "", "url": att["url"]}
+                for att in (item.get("attachments") or {}).get("nodes") or []
+                if isinstance(att, dict) and att.get("url")
+            ]
+            attached_urls = {att["url"] for att in attachments}
+            description_urls = [
+                u for u in extract_https_urls(item.get("description") or "")
+                if u not in attached_urls
+            ]
+            formatted_issues.append(
+                {
+                    "id": item["id"],
+                    "identifier": item["identifier"],
+                    "title": item["title"],
+                    "state": (item.get("state") or {}).get("name"),
+                    "priority": item.get("priority"),
+                    "estimate": item.get("estimate"),
+                    "dueDate": item.get("dueDate"),
+                    "project": (item.get("project") or {}).get("name"),
+                    "labels": [lb["name"] for lb in (item.get("labels") or {}).get("nodes") or []],
+                    "attachments": attachments,
+                    "descriptionUrls": description_urls,
+                    "updatedAt": item.get("updatedAt"),
+                    "url": item.get("url"),
+                }
+            )
+        result["issues"] = formatted_issues
         return result
 
     def get_issue(self, issue_id: str) -> dict[str, Any]:

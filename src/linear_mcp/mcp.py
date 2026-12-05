@@ -39,7 +39,7 @@ TOOLS: list[dict[str, Any]] = [
         "name": "read_workspace",
         "description": (
             "List Linear teams (with workflow states and labels), active projects, and optionally filtered issues "
-            "in one call."
+            "(including each issue's attachments and descriptionUrls) in one call."
         ),
         "annotations": {
             "title": "Read Linear Workspace",

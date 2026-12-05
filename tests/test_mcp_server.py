@@ -69,6 +69,38 @@ class FakeLinearTransport:
                     },
                 }
             }
+        if "issues(first: $first" in gql:
+            return {
+                "data": {
+                    "issues": {
+                        "nodes": [
+                            {
+                                "id": "iss-833",
+                                "identifier": "KIAN-833",
+                                "title": "LAW 206 Group Licensing Check-In",
+                                "description": (
+                                    "Join [Teams Chat](https://teams.microsoft.com/l/chat/19:abc@thread.v2/conversations?tenantId=123) "
+                                    "and check [Ventus](https://ventus.queensu.ca/student/)."
+                                ),
+                                "priority": 2,
+                                "estimate": 1,
+                                "dueDate": "2026-12-04",
+                                "updatedAt": "2026-12-04T08:00:00Z",
+                                "url": "https://linear.app/kian/issue/KIAN-833",
+                                "state": {"id": "st-todo", "name": "Todo", "type": "unstarted"},
+                                "project": {"id": "proj-course", "name": "CISC 497"},
+                                "labels": {"nodes": [{"id": "lb-hw", "name": "Homework"}]},
+                                "attachments": {
+                                    "nodes": [
+                                        {"title": "Ventus Student Portal", "url": "https://ventus.queensu.ca/student/"},
+                                        {"title": "Course Shell", "url": "https://onq.queensu.ca/d2l/home/1173640"},
+                                    ]
+                                },
+                            }
+                        ]
+                    }
+                }
+            }
         if "mutation($input: IssueCreateInput!)" in gql:
             inp = variables["input"]
             return {
@@ -362,3 +394,43 @@ def test_mcp_lifecycle_tools_list_batch_links_todo_guard_and_chunked(live_server
     big_body = b"{" + b" " * 5000 + b"}"
     status, _, _ = _request(port, "POST", path, headers=base_headers, body=big_body)
     assert status == 413
+
+
+def test_read_workspace_returns_issue_attachments_and_description_urls(live_server):
+    port = live_server["port"]
+    path = live_server["path"]
+    headers = {
+        "CF-Connecting-IP": "66.249.64.20",
+        "Cf-Access-Jwt-Assertion": live_server["jwt"],
+        "Content-Type": "application/json",
+    }
+    passcode = mint_passcode(live_server["priv_ec"], now_ms=int(live_server["now"] * 1000))
+    payload = json.dumps({
+        "jsonrpc": "2.0",
+        "id": 10,
+        "method": "tools/call",
+        "params": {
+            "name": "read_workspace",
+            "arguments": {"passcode": passcode, "limit": 25},
+        },
+    }).encode()
+
+    status, _, raw = _request(port, "POST", path, headers=headers, body=payload)
+    assert status == 200
+    tool_res = json.loads(raw)["result"]
+    assert tool_res["isError"] is False
+    parsed = json.loads(tool_res["content"][0]["text"])
+    assert len(parsed["issues"]) == 1
+    issue = parsed["issues"][0]
+    assert issue["identifier"] == "KIAN-833"
+    assert "description" not in issue
+    assert issue["attachments"] == [
+        {"title": "Ventus Student Portal", "url": "https://ventus.queensu.ca/student/"},
+        {"title": "Course Shell", "url": "https://onq.queensu.ca/d2l/home/1173640"},
+    ]
+    # Ventus is already in attachments so only the non-duplicate description URL is returned.
+    assert issue["descriptionUrls"] == [
+        "https://teams.microsoft.com/l/chat/19:abc@thread.v2/conversations?tenantId=123",
+    ]
+    issues_queries = [q for q, _ in live_server["transport"].calls if "issues(first: $first" in q]
+    assert issues_queries and "attachments(first: 20) { nodes { title url } }" in issues_queries[0]
