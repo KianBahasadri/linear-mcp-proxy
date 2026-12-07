@@ -1,4 +1,4 @@
-"""Google IP allowlist (goog.json minus cloud.json) and rate/distinct-IP circuit breaker."""
+"""Google IP allowlist (goog.json minus cloud.json) and rate/subnet circuit breaker."""
 
 from __future__ import annotations
 
@@ -178,19 +178,17 @@ class RateLimitDecision:
     allowed: bool
     reason: str
     retry_after_seconds: int = 0
-    distinct_ips: int = 0
     distinct_subnets: int = 0
 
 
 class RateLimiter:
-    """Sliding-window global/per-IP rate limiter + distinct-IP/auth-failure circuit breaker."""
+    """Sliding-window global/per-IP rate limiter + distinct-subnet/auth-failure circuit breaker."""
 
     def __init__(
         self,
         *,
         global_rpm_limit: int = 60,
         per_ip_rpm_limit: int = 30,
-        max_distinct_ips: int = 15,
         max_distinct_subnets: int = 5,
         distinct_ip_window_seconds: int = 600,
         max_auth_failures: int = 5,
@@ -199,7 +197,6 @@ class RateLimiter:
     ) -> None:
         self.global_rpm_limit = global_rpm_limit
         self.per_ip_rpm_limit = per_ip_rpm_limit
-        self.max_distinct_ips = max_distinct_ips
         self.max_distinct_subnets = max_distinct_subnets
         self.distinct_ip_window_seconds = distinct_ip_window_seconds
         self.max_auth_failures = max_auth_failures
@@ -208,7 +205,6 @@ class RateLimiter:
         self._lock = threading.Lock()
         self._global_hits: deque[float] = deque()
         self._per_ip_hits: dict[str, deque[float]] = {}
-        self._ip_last_seen: dict[str, float] = {}
         self._subnet_last_seen: dict[str, float] = {}
         self._auth_failures: deque[float] = deque()
         self._lockout_until: float = 0.0
@@ -228,7 +224,6 @@ class RateLimiter:
             del self._per_ip_hits[ip]
 
         window_cutoff = now - self.distinct_ip_window_seconds
-        self._ip_last_seen = {ip: ts for ip, ts in self._ip_last_seen.items() if ts > window_cutoff}
         self._subnet_last_seen = {sn: ts for sn, ts in self._subnet_last_seen.items() if ts > window_cutoff}
         while self._auth_failures and self._auth_failures[0] <= window_cutoff:
             self._auth_failures.popleft()
@@ -243,25 +238,11 @@ class RateLimiter:
                     False,
                     f"circuit_breaker:{self._lockout_reason}",
                     retry_after_seconds=retry,
-                    distinct_ips=len(self._ip_last_seen),
                     distinct_subnets=len(self._subnet_last_seen),
                 )
 
-            self._ip_last_seen[client_ip] = now
             self._subnet_last_seen[_subnet_bucket(client_ip)] = now
-            distinct_ips = len(self._ip_last_seen)
             distinct_subnets = len(self._subnet_last_seen)
-
-            if distinct_ips > self.max_distinct_ips:
-                self._lockout_until = now + self.lockout_seconds
-                self._lockout_reason = "too_many_distinct_ips"
-                return RateLimitDecision(
-                    False,
-                    "circuit_breaker:too_many_distinct_ips",
-                    retry_after_seconds=self.lockout_seconds,
-                    distinct_ips=distinct_ips,
-                    distinct_subnets=distinct_subnets,
-                )
 
             if distinct_subnets > self.max_distinct_subnets:
                 self._lockout_until = now + self.lockout_seconds
@@ -270,7 +251,6 @@ class RateLimiter:
                     False,
                     "circuit_breaker:too_many_distinct_subnets",
                     retry_after_seconds=self.lockout_seconds,
-                    distinct_ips=distinct_ips,
                     distinct_subnets=distinct_subnets,
                 )
 
@@ -279,7 +259,6 @@ class RateLimiter:
                     False,
                     "global_rate_limit",
                     retry_after_seconds=60,
-                    distinct_ips=distinct_ips,
                     distinct_subnets=distinct_subnets,
                 )
 
@@ -289,7 +268,6 @@ class RateLimiter:
                     False,
                     "per_ip_rate_limit",
                     retry_after_seconds=60,
-                    distinct_ips=distinct_ips,
                     distinct_subnets=distinct_subnets,
                 )
 
@@ -298,7 +276,6 @@ class RateLimiter:
             return RateLimitDecision(
                 True,
                 "ok",
-                distinct_ips=distinct_ips,
                 distinct_subnets=distinct_subnets,
             )
 

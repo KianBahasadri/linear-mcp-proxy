@@ -122,7 +122,6 @@ class _RequestHandler(BaseHTTPRequestHandler):
                 "event": "rate_limited",
                 "ip": client_ip,
                 "reason": decision.reason,
-                "distinct_ips": decision.distinct_ips,
                 "distinct_subnets": decision.distinct_subnets,
             })
             self._send_json(
@@ -302,7 +301,6 @@ def build_server(
     limiter = rate_limiter or RateLimiter(
         global_rpm_limit=config.global_rpm_limit,
         per_ip_rpm_limit=config.per_ip_rpm_limit,
-        max_distinct_ips=config.max_distinct_ips,
         max_distinct_subnets=config.max_distinct_subnets,
         distinct_ip_window_seconds=config.distinct_ip_window_seconds,
         max_auth_failures=config.max_auth_failures,

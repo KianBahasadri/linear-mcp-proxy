@@ -21,7 +21,7 @@ Every request arriving at `127.0.0.1:8080` passes through these ordered checks i
 
 1. **Opaque path check** — Constant-time match against `/{OPAQUE_PATH_TOKEN}/mcp` on every HTTP method (`GET`, `POST`, `PUT`, `PATCH`, `DELETE`, `OPTIONS`); non-matching paths receive uniform `404 {"error": "not_found"}`.
 2. **Client IP check** — Extracts `CF-Connecting-IP` (when `TRUST_CF_CONNECTING_IP=true`) and evaluates `GoogleIPAllowlist` (`403` on block).
-3. **Rate limit and circuit breaker** — Evaluates global RPM, per-IP RPM, distinct IPs, distinct subnets, and lockout state (`429` with `Retry-After`).
+3. **Rate limit and circuit breaker** — Evaluates global RPM, per-IP RPM, distinct subnets, and lockout state (`429` with `Retry-After`).
 4. **Cloudflare Access JWT verification** — Verifies `Cf-Access-Jwt-Assertion` (`401` and increments auth-failure counter on failure).
 5. **Streamable HTTP method handling**:
    - `OPTIONS`: `204` with `Allow: POST, DELETE, OPTIONS`.
@@ -64,7 +64,7 @@ Optional variables and defaults:
 | `GOOGLE_IP_ALLOWLIST_MODE` | `enforce` (`enforce`, `observe`, or `off`) |
 | `EXTRA_ALLOWED_CIDRS` | empty CSV |
 | `GLOBAL_RPM_LIMIT` / `PER_IP_RPM_LIMIT` | `60` / `30` |
-| `MAX_DISTINCT_IPS` / `MAX_DISTINCT_SUBNETS` | `15` / `5` |
+| `MAX_DISTINCT_SUBNETS` | `5` |
 | `DISTINCT_IP_WINDOW_SECONDS` | `600` (10 minutes) |
 | `MAX_AUTH_FAILURES` / `LOCKOUT_SECONDS` | `5` / `1800` (30 minutes) |
 | `MAX_BODY_BYTES` / `MAX_BATCH_OPS` | `262144` (256 KiB) / `25` |

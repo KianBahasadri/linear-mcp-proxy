@@ -29,7 +29,7 @@ Because `linear-mcp` listens only on `127.0.0.1:8080` alongside `cloudflared` wi
 `RateLimiter` tracks sliding windows in memory under a lock:
 
 - **Per-IP RPM** (`PER_IP_RPM_LIMIT`, default `30`) and **global RPM** (`GLOBAL_RPM_LIMIT`, default `60`).
-- **Distinct-IP tripwire:** Exceeding `MAX_DISTINCT_IPS` (default `15`) or `MAX_DISTINCT_SUBNETS` (default `5`, bucketed by IPv4 `/16` and IPv6 `/32`) within `DISTINCT_IP_WINDOW_SECONDS` (`600s`) trips a global circuit-breaker lockout for `LOCKOUT_SECONDS` (`1800s`).
+- **Distinct-subnet tripwire:** Exceeding `MAX_DISTINCT_SUBNETS` (default `5`, bucketed by IPv4 `/16` and IPv6 `/32`) within `DISTINCT_IP_WINDOW_SECONDS` (`600s`) trips a global circuit-breaker lockout for `LOCKOUT_SECONDS` (`1800s`).
 - **Auth-failure tripwire:** Reaching `MAX_AUTH_FAILURES` (default `5`) invalid `Cf-Access-Jwt-Assertion` headers or invalid ECDSA passcode signatures within the window trips the same lockout. Missing passcodes (e.g., before the user pastes one into chat) do not count as cryptographic auth failures.
 
 ## Layer 5: Rolling Session Passcode and Linear Guardrails

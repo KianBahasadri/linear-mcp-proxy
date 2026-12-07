@@ -1,4 +1,4 @@
-"""Tests for Google IP allowlist subtraction and distinct-IP circuit breaker."""
+"""Tests for Google IP allowlist subtraction and distinct-subnet circuit breaker."""
 
 from __future__ import annotations
 
@@ -64,13 +64,12 @@ def test_observe_mode_allows_but_classifies():
     assert res.classification == "external"
 
 
-def test_rate_limiter_per_ip_global_and_distinct_ip_circuit_breaker():
+def test_rate_limiter_per_ip_global_and_distinct_subnet_circuit_breaker():
     now = [1000.0]
     limiter = RateLimiter(
-        global_rpm_limit=10,
+        global_rpm_limit=50,
         per_ip_rpm_limit=3,
-        max_distinct_ips=4,
-        max_distinct_subnets=3,
+        max_distinct_subnets=2,
         distinct_ip_window_seconds=600,
         max_auth_failures=2,
         lockout_seconds=300,
@@ -84,13 +83,15 @@ def test_rate_limiter_per_ip_global_and_distinct_ip_circuit_breaker():
     assert denied.allowed is False
     assert denied.reason == "per_ip_rate_limit"
 
-    # Too many distinct IPs within window trips the circuit breaker.
-    assert limiter.check_request("66.249.64.2").allowed is True
-    assert limiter.check_request("66.249.64.3").allowed is True
-    assert limiter.check_request("66.249.64.4").allowed is True
-    tripped = limiter.check_request("66.249.64.5")
+    # Many distinct IPs rotating within the same /16 subnets do NOT trip the circuit breaker.
+    for host in range(2, 22):
+        assert limiter.check_request(f"66.249.64.{host}").allowed is True
+    assert limiter.check_request("108.177.68.10").allowed is True
+
+    # Exceeding max_distinct_subnets within the window trips the circuit breaker.
+    tripped = limiter.check_request("142.250.1.1")
     assert tripped.allowed is False
-    assert tripped.reason == "circuit_breaker:too_many_distinct_ips"
+    assert tripped.reason == "circuit_breaker:too_many_distinct_subnets"
 
     # Still locked out during lockout period even for an earlier IP.
     now[0] += 100.0

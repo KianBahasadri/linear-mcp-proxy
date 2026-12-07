@@ -68,7 +68,6 @@ class Config:
     extra_allowed_cidrs: tuple[str, ...] = ()
     global_rpm_limit: int = 60
     per_ip_rpm_limit: int = 30
-    max_distinct_ips: int = 15
     max_distinct_subnets: int = 5
     distinct_ip_window_seconds: int = 600
     max_auth_failures: int = 5
@@ -127,7 +126,6 @@ class Config:
             extra_allowed_cidrs=_parse_csv(env, "EXTRA_ALLOWED_CIDRS"),
             global_rpm_limit=_parse_int(env, "GLOBAL_RPM_LIMIT", 60, minimum=1),
             per_ip_rpm_limit=_parse_int(env, "PER_IP_RPM_LIMIT", 30, minimum=1),
-            max_distinct_ips=_parse_int(env, "MAX_DISTINCT_IPS", 15, minimum=1),
             max_distinct_subnets=_parse_int(env, "MAX_DISTINCT_SUBNETS", 5, minimum=1),
             distinct_ip_window_seconds=_parse_int(env, "DISTINCT_IP_WINDOW_SECONDS", 600, minimum=10),
             max_auth_failures=_parse_int(env, "MAX_AUTH_FAILURES", 5, minimum=1),
