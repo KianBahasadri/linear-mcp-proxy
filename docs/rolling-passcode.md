@@ -16,7 +16,7 @@ Every `tools/call` invocation requires a `passcode` argument verified by `Passco
 Because the server runs as a single replica (`replicas: 1`) with in-memory state:
 
 1. **Missing passcode (`PasscodeStatus.MISSING`):** Returns an MCP tool error instructing the client to ask the user to mint a passcode; does not trip the auth-failure circuit breaker.
-2. **Active session match:** Computes `SHA-256(token)` and compares in constant time against `_active_hash` (raw passcodes are never stored). Valid while `now <= first_used_at + PASSCODE_TTL_SECONDS` (default **8 hours from first use**); once elapsed, clears `_active_hash` and returns `EXPIRED`.
+2. **Active session match:** Computes `SHA-256(token)` and compares in constant time against `_active_hash` (raw passcodes are never stored). Valid while `now <= first_used_at + PASSCODE_TTL_SECONDS` (default **12 hours from first use**); once elapsed, clears `_active_hash` and returns `EXPIRED`.
 3. **New token activation:** Verifies the ECDSA P-256 signature against the public key (`INVALID` increments the rate-limiter auth-failure counter). Requires:
    - `ts_ms > _last_accepted_ts_ms` (strictly monotonic millisecond timestamp).
    - `ts_ms / 1000 <= now + PASSCODE_MAX_FUTURE_SKEW_SECONDS` (default 60s).

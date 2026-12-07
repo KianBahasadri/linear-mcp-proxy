@@ -132,7 +132,7 @@ def build_bookmarklet(private_pem: str) -> str:
     body = (
         f"javascript:(async()=>{{try{{const f={signer};const tok=await f();"
         "let ok=false;try{await navigator.clipboard.writeText(tok);ok=true;}catch(_){}"
-        "window.prompt(ok?'Copied 8h Linear MCP passcode (paste into Gemini):':'Copy 8h Linear MCP passcode (paste into Gemini):',tok);"
+        "window.prompt(ok?'Copied 12h Linear MCP passcode (paste into Gemini):':'Copy 12h Linear MCP passcode (paste into Gemini):',tok);"
         "}catch(e){window.alert('Linear MCP passcode error: '+e.message);}})();"
     )
     return body
@@ -155,7 +155,7 @@ def build_mint_html(private_pem: str) -> str:
 </style>
 </head>
 <body>
-  <h1>Linear MCP 8h Passcode</h1>
+  <h1>Linear MCP 12h Passcode</h1>
   <p>Offline ECDSA P-256 signer. Click to mint a fresh rolling passcode; using it immediately invalidates any prior passcode.</p>
   <button id="mint" type="button">Mint &amp; Copy Passcode</button>
   <p id="status"></p>
@@ -173,9 +173,9 @@ def build_mint_html(private_pem: str) -> str:
         out.select();
         try {{
           await navigator.clipboard.writeText(tok);
-          status.textContent = 'Minted and copied to clipboard. Valid for 8 hours from first use.';
+          status.textContent = 'Minted and copied to clipboard. Valid for 12 hours from first use.';
         }} catch (_) {{
-          status.textContent = 'Minted (press Ctrl+C to copy). Valid for 8 hours from first use.';
+          status.textContent = 'Minted (press Ctrl+C to copy). Valid for 12 hours from first use.';
         }}
       }} catch (err) {{
         status.textContent = 'Error: ' + err.message;
@@ -188,13 +188,13 @@ def build_mint_html(private_pem: str) -> str:
 
 
 class PasscodeVerifier:
-    """Verifies asymmetric rolling passcodes with 8h TTL from first use and monotonic superseding."""
+    """Verifies asymmetric rolling passcodes with 12h TTL from first use and monotonic superseding."""
 
     def __init__(
         self,
         public_pem: str,
         *,
-        ttl_seconds: int = 28800,
+        ttl_seconds: int = 43200,
         max_mint_age_seconds: int = 900,
         max_future_skew_seconds: int = 60,
         clock: Callable[[], float] | None = None,
@@ -237,7 +237,7 @@ class PasscodeVerifier:
         if raw_token is None or (isinstance(raw_token, str) and not raw_token.strip()):
             return PasscodeResult(
                 PasscodeStatus.MISSING,
-                "Passcode required. Ask the user to click their bookmarklet and paste a fresh 8-hour passcode.",
+                "Passcode required. Ask the user to click their bookmarklet and paste a fresh 12-hour passcode.",
             )
         if not isinstance(raw_token, str):
             return PasscodeResult(PasscodeStatus.INVALID, "Passcode must be a string.")
@@ -257,7 +257,7 @@ class PasscodeVerifier:
                 self._active_hash = None
                 return PasscodeResult(
                     PasscodeStatus.EXPIRED,
-                    "Passcode expired (8h limit reached). Ask the user to mint a new passcode.",
+                    "Passcode expired (12h limit reached). Ask the user to mint a new passcode.",
                 )
 
             ts_ms = self._verify_signature(token)
@@ -285,7 +285,7 @@ class PasscodeVerifier:
             self._last_accepted_ts_ms = ts_ms
             return PasscodeResult(
                 PasscodeStatus.VALID,
-                "New rolling passcode activated for 8 hours.",
+                "New rolling passcode activated for 12 hours.",
                 expires_at=expires_at,
                 newly_activated=True,
             )

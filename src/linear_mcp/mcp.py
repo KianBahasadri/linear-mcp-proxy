@@ -17,7 +17,7 @@ SUPPORTED_PROTOCOL_VERSIONS = {"2024-11-05", "2025-03-26", "2025-06-18", "2025-1
 PASSCODE_SCHEMA = {
     "type": "string",
     "description": (
-        "Rolling 8-hour session passcode minted by the user's bookmarklet. "
+        "Rolling 12-hour session passcode minted by the user's bookmarklet. "
         "Required on every call. If missing or expired, ask the user for a fresh passcode."
     ),
 }

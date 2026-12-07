@@ -6,6 +6,7 @@ import shutil
 import subprocess
 import pytest
 
+from linear_mcp.config import Config
 from linear_mcp.passcode import (
     PasscodeStatus,
     PasscodeVerifier,
@@ -17,15 +18,27 @@ from linear_mcp.passcode import (
 )
 
 
-def test_eight_hour_window_from_first_use_and_monotonic_invalidation():
+def test_twelve_hour_window_from_first_use_and_monotonic_invalidation():
     priv, pub = generate_keypair()
     now = [1_800_000_000.0]
     verifier = PasscodeVerifier(
         pub,
-        ttl_seconds=28800,
         max_mint_age_seconds=900,
         clock=lambda: now[0],
     )
+    assert verifier.ttl_seconds == 43200
+
+    cfg = Config.from_env(
+        {
+            "OPAQUE_PATH_TOKEN": "a" * 32,
+            "LINEAR_API_KEY": "test-key",
+            "ACCESS_ISSUER": "https://team.cloudflareaccess.com",
+            "ACCESS_AUDIENCE": "aud-123",
+            "ALLOWED_EMAIL": "owner@example.com",
+            "PASSCODE_PUBLIC_KEY_PEM": pub,
+        }
+    )
+    assert cfg.passcode_ttl_seconds == 43200
 
     # Missing passcode is distinct from invalid signature.
     assert verifier.verify(None).status == PasscodeStatus.MISSING
@@ -38,13 +51,13 @@ def test_eight_hour_window_from_first_use_and_monotonic_invalidation():
     assert res1.status == PasscodeStatus.VALID
     assert res1.newly_activated is True
 
-    # Valid right up to 8 hours after first use (even though mint age is now > 8h).
-    now[0] += 28799.0
+    # Valid right up to 12 hours after first use (even though mint age is now > 12h).
+    now[0] += 43199.0
     res2 = verifier.verify(tok1)
     assert res2.status == PasscodeStatus.VALID
     assert res2.newly_activated is False
 
-    # Past 8 hours from first use -> expired.
+    # Past 12 hours from first use -> expired.
     now[0] += 2.0
     assert verifier.verify(tok1).status == PasscodeStatus.EXPIRED
 
@@ -52,7 +65,7 @@ def test_eight_hour_window_from_first_use_and_monotonic_invalidation():
 def test_newer_token_immediately_invalidates_prior_active_token():
     priv, pub = generate_keypair()
     now = [1_800_000_000.0]
-    verifier = PasscodeVerifier(pub, ttl_seconds=28800, clock=lambda: now[0])
+    verifier = PasscodeVerifier(pub, ttl_seconds=43200, clock=lambda: now[0])
 
     tok1 = mint_passcode(priv, now_ms=int(now[0] * 1000))
     assert verifier.verify(tok1).status == PasscodeStatus.VALID
@@ -63,7 +76,7 @@ def test_newer_token_immediately_invalidates_prior_active_token():
     assert res2.status == PasscodeStatus.VALID
     assert res2.newly_activated is True
 
-    # Prior token is immediately dead even within its original 8h window.
+    # Prior token is immediately dead even within its original 12h window.
     assert verifier.verify(tok1).status == PasscodeStatus.EXPIRED
 
 

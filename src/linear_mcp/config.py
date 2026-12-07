@@ -61,7 +61,7 @@ class Config:
     access_audience: str
     allowed_email: str
     passcode_public_key_pem: str
-    passcode_ttl_seconds: int = 28800
+    passcode_ttl_seconds: int = 43200
     passcode_max_mint_age_seconds: int = 900
     passcode_max_future_skew_seconds: int = 60
     google_ip_allowlist_mode: str = "enforce"
@@ -119,7 +119,7 @@ class Config:
             access_audience=_require_env(env, "ACCESS_AUDIENCE"),
             allowed_email=_require_env(env, "ALLOWED_EMAIL").lower(),
             passcode_public_key_pem=pub_key,
-            passcode_ttl_seconds=_parse_int(env, "PASSCODE_TTL_SECONDS", 28800, minimum=60),
+            passcode_ttl_seconds=_parse_int(env, "PASSCODE_TTL_SECONDS", 43200, minimum=60),
             passcode_max_mint_age_seconds=_parse_int(env, "PASSCODE_MAX_MINT_AGE_SECONDS", 900, minimum=30),
             passcode_max_future_skew_seconds=_parse_int(env, "PASSCODE_MAX_FUTURE_SKEW_SECONDS", 60, minimum=0),
             google_ip_allowlist_mode=(env.get("GOOGLE_IP_ALLOWLIST_MODE", "enforce").strip().lower() or "enforce"),

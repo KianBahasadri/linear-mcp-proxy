@@ -58,7 +58,7 @@ Optional variables and defaults:
 | --- | --- |
 | `BIND_HOST` / `BIND_PORT` | `127.0.0.1` / `8080` |
 | `LINEAR_API_URL` | `https://api.linear.app/graphql` |
-| `PASSCODE_TTL_SECONDS` | `28800` (8 hours from first use) |
+| `PASSCODE_TTL_SECONDS` | `43200` (12 hours from first use) |
 | `PASSCODE_MAX_MINT_AGE_SECONDS` | `900` (15 minutes) |
 | `PASSCODE_MAX_FUTURE_SKEW_SECONDS` | `60` |
 | `GOOGLE_IP_ALLOWLIST_MODE` | `enforce` (`enforce`, `observe`, or `off`) |

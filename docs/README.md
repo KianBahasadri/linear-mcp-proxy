@@ -2,7 +2,7 @@
 
 - [architecture.md](architecture.md) — Module layout, HTTP request pipeline, Streamable HTTP lifecycle, configuration environment variables, and healthcheck.
 - [security.md](security.md) — Obfuscated path gating, Cloudflare Access RS256 JWKS verification, Google IP allowlisting, rate limits, distinct-subnet/auth circuit breakers, and secrets boundaries.
-- [rolling-passcode.md](rolling-passcode.md) — Asymmetric ECDSA P-256 rolling session passcodes, 8-hour first-use window, monotonic revocation, WebCrypto bookmarklet, offline HTML minter, and CLI minter.
+- [rolling-passcode.md](rolling-passcode.md) — Asymmetric ECDSA P-256 rolling session passcodes, 12-hour first-use window, monotonic revocation, WebCrypto bookmarklet, offline HTML minter, and CLI minter.
 - [mcp-tools.md](mcp-tools.md) — Exposed MCP tools, annotations, server-side HTTPS link expansion and shortcodes, Linear GraphQL operations, and the Symphony `Todo` confirmation guard.
 - [deployment.md](deployment.md) — Operator CLI (`./linear-mcp`), Cloudflare Tunnel/Access/WAF automation, Guaranine Kubernetes manifests, GitHub Actions CI/GHCR image builds, and Gemini web setup.
 

@@ -48,5 +48,5 @@ The `./linear-mcp` shell wrapper runs `scripts/cli.py` (preferring `.venv/bin/py
 1. In `gemini.google.com` → **Connected Apps** → **Add custom app**, enter the printed obfuscated URL `https://<host>/<opaque-token>/mcp`.
 2. Complete the Cloudflare Access Managed OAuth sign-in flow with your authorized email.
 3. Verify `tools/list` annotations (`destructiveHint: false`).
-4. Click your bookmarklet (or open `mint.html` / run `./linear-mcp mint`) and paste the 8-hour passcode into your Gemini chat.
+4. Click your bookmarklet (or open `mint.html` / run `./linear-mcp mint`) and paste the 12-hour passcode into your Gemini chat.
 5. Inspect `kubectl -n linear-mcp logs deploy/linear-mcp -c linear-mcp` to confirm Google's egress IP classification, then redeploy with `--google-ip-mode enforce` and re-run `./linear-mcp cloudflare-setup --enforce-google-asn`.

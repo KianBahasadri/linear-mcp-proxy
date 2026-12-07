@@ -144,7 +144,7 @@ def cmd_mint(args: argparse.Namespace) -> int:
                     pass
     print(token)
     if copied:
-        print("(Copied to clipboard; valid for 8 hours from first use.)", file=sys.stderr)
+        print("(Copied to clipboard; valid for 12 hours from first use.)", file=sys.stderr)
     return 0
 
 
@@ -296,7 +296,7 @@ def build_parser() -> argparse.ArgumentParser:
     p_bm = sub.add_parser("bookmarklet", help="Print the browser bookmarklet URL and refresh mint.html")
     p_bm.set_defaults(func=cmd_bookmarklet)
 
-    p_mint = sub.add_parser("mint", help="Mint a fresh 8h rolling passcode in the terminal")
+    p_mint = sub.add_parser("mint", help="Mint a fresh 12h rolling passcode in the terminal")
     p_mint.add_argument("--no-copy", action="store_true")
     p_mint.set_defaults(func=cmd_mint)
 
