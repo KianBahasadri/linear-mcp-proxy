@@ -5,6 +5,7 @@
 - [rolling-passcode.md](rolling-passcode.md) — Asymmetric ECDSA P-256 rolling session passcodes, 12-hour first-use window, monotonic revocation, WebCrypto bookmarklet, offline HTML minter, and CLI minter.
 - [mcp-tools.md](mcp-tools.md) — Exposed MCP tools, annotations, server-side HTTPS link expansion and shortcodes, Linear GraphQL operations, and the Symphony `Todo` confirmation guard.
 - [deployment.md](deployment.md) — Operator CLI (`./linear-mcp`), Cloudflare Tunnel/Access/WAF automation, Guaranine Kubernetes manifests, GitHub Actions CI/GHCR image builds, and Gemini web setup.
+- [gemini-permissions.md](gemini-permissions.md) — Investigation notes on Gemini Web's `Always allow` confirmation loop, `tools/list` schema-drift resets, and options to revisit.
 
 _Generated from commit `ce743aa` on 2026-12-04._
 
