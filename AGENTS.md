@@ -17,6 +17,7 @@ A hardened, single-dependency Streamable HTTP MCP proxy for Linear hosted on Gua
 - **Public repo secrets boundary:** Never commit API keys, tunnel tokens, private keys, personal email addresses, obfuscated hostnames/paths, or operator state. Keep all private material in `~/.local/state/linear-mcp` (mode `0700`/`0600`).
 - **Preserve defense-in-depth:** Never add auth-bypass environment variables, never put the ECDSA passcode private key on the server, never expose Linear delete/admin mutations, and keep container manifests compliant with Guaranine's `restricted` PodSecurity policy.
 - **Verify before pushing:** Run `bash -n linear-mcp`, `py_compile`, and `pytest -v` before committing or pushing changes.
+- **Always deploy live after major changes:** After runtime, security, timeout, or Cloudflare changes, don't stop at local edits—commit and push to `main`, wait for CI to publish the new image digest, roll out live (re-run `./linear-mcp cloudflare-setup` preserving active WAF/ASN flags when Cloudflare config changed, deploy the pinned digest via `./linear-mcp deploy`, and verify with `./linear-mcp status`), and refresh local minter output when needed.
 
 ## Documentation (read/write)
 
