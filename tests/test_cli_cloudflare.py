@@ -99,10 +99,10 @@ def test_cloudflare_setup_managed_oauth_tunnel_and_waf():
     assert meta["audience"] == "f" * 64
 
     policy_post = next(body for m, p, body in calls if m == "POST" and p.endswith("/access/policies"))
-    assert policy_post["session_duration"] == "12h"
+    assert policy_post["session_duration"] == "720h"
 
     app_post = next(body for m, p, body in calls if m == "POST" and p.endswith("/access/apps"))
-    assert app_post["session_duration"] == "12h"
+    assert app_post["session_duration"] == "720h"
     assert app_post["oauth_configuration"] == {
         "enabled": True,
         "dynamic_client_registration": {

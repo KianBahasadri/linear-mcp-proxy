@@ -192,7 +192,7 @@ def setup(
         "name": POLICY_NAME,
         "decision": "allow",
         "include": [{"email": {"email": allowed_email.lower()}}],
-        "session_duration": "12h",
+        "session_duration": "720h",
     }
     policy = _one((p for p in api.list(policies_path) if p.get("name") == POLICY_NAME), POLICY_NAME)
     if not policy:
@@ -213,7 +213,7 @@ def setup(
         "name": APP_NAME,
         "domain": host,
         "type": "self_hosted",
-        "session_duration": "12h",
+        "session_duration": "720h",
         "app_launcher_visible": False,
         "http_only_cookie_attribute": True,
         "oauth_configuration": {

@@ -27,3 +27,10 @@ Live `linear-mcp` container logs ruled out a server restart, auth failure, or to
 1. **Check Gemini Web `Review permissions`:** Inspect **Settings → Connected Apps → Linear Mcp Proxy** (or the card's **Review permissions** link) to see whether tools flipped back to **Always ask** and whether setting **Always allow** directly in Settings sticks.
 2. **Keep `tools/list` stable across config changes:** Remove duration numbers from `PASSCODE_SCHEMA["description"]` (e.g., `"Rolling session passcode..."`) so future TTL tweaks do not alter tool schemas.
 3. **Evaluate `readOnlyHint: true` workaround (if read tools run silently):** Confirm whether the `readOnlyHint: true` tools (`read_workspace`, `get_issue`, `get_document`) execute without prompting. If they do and Gemini Web still fails to honor **Always allow** on `readOnlyHint: false` tools, consider setting `readOnlyHint: true` on the proxy's non-destructive write tools (relying on the existing server-side guardrails: rolling ECDSA passcode, no delete/admin mutations, and the Symphony `Todo` confirmation guard) and re-syncing the schema in Gemini.
+
+## Expired OAuth Reconnect (`Declined` Card, 2026-12-08)
+
+When Cloudflare Access's OAuth session expired overnight (~14.7 hours after the previous login, while `session_duration` was `12h`), Gemini Web prompted *"Sure. First, I'll need your permission to turn on the Linear Mcp Proxy app."* Approving the in-chat card flipped immediately to **`Declined`** with zero requests reaching the `linear-mcp` pod (while `/.well-known/oauth-protected-resource` returned `200`).
+
+- **Immediate workaround:** Hard-refresh `gemini.google.com` and reconnect from **Settings → Connected Apps → Linear Mcp Proxy** rather than the in-chat card (and ensure browser popup/tracker blockers do not drop `oauth-redirect.googleusercontent.com` callbacks).
+- **Mitigation applied:** Bumped Cloudflare Access policy and app `session_duration` in `scripts/cloudflare.py` to `720h` (30 days, Cloudflare's maximum) while keeping the rolling ECDSA passcode TTL at 12 hours, so OAuth re-connects are rarely triggered.
