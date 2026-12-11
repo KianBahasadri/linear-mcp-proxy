@@ -420,6 +420,135 @@ class LinearClient:
             raise LinearAPIError("documentCreate returned success=false")
         return payload.get("document") or {}
 
+    def _resolve_project_status_id(self, status_ref: str) -> str:
+        cleaned = status_ref.strip()
+        if not cleaned:
+            raise ValueError("Project status cannot be empty")
+        if _is_uuid(cleaned):
+            return cleaned
+        data = self.query("query { projectStatuses(first: 25) { nodes { id name type } } }")
+        statuses = (data.get("projectStatuses") or {}).get("nodes") or []
+        target = cleaned.lower()
+        for st in statuses:
+            if target in (str(st.get("id", "")).lower(), str(st.get("name", "")).lower()):
+                return str(st["id"])
+        type_matches = [st for st in statuses if str(st.get("type", "")).lower() == target]
+        if len(type_matches) == 1:
+            return str(type_matches[0]["id"])
+        raise ValueError(f"Unknown Linear project status: {status_ref!r}")
+
+    def upsert_project(
+        self,
+        *,
+        project_id: str | None = None,
+        name: str | None = None,
+        team: str | None = None,
+        description: str | None = None,
+        content: str | None = None,
+        status: str | None = None,
+        priority: int | None = None,
+        start_date: str | None = None,
+        target_date: str | None = None,
+        icon: str | None = None,
+        color: str | None = None,
+    ) -> dict[str, Any]:
+        is_update = bool(project_id and project_id.strip())
+        meta = self._workspace_metadata()
+        fields: dict[str, Any] = {}
+
+        if is_update:
+            assert project_id is not None
+            resolved_project = _resolve_project(meta["projects"], project_id)
+            if name is not None:
+                cleaned_name = name.strip()
+                if not cleaned_name:
+                    raise ValueError("Project name cannot be empty")
+                fields["name"] = cleaned_name
+        else:
+            cleaned_name = (name or "").strip()
+            if not cleaned_name:
+                raise ValueError("Creating a project requires 'name'")
+            resolved_team = _resolve_team(meta["teams"], team)
+            fields["name"] = cleaned_name
+            fields["teamIds"] = [resolved_team["id"]]
+
+        if description is not None:
+            expanded_desc = expand_markdown_links(description, allowed_hosts=self._allowed_link_hosts)
+            if len(expanded_desc) > 255:
+                raise ValueError(
+                    "Project description (short summary) must be <= 255 characters; put longer Markdown in 'content'"
+                )
+            fields["description"] = expanded_desc
+
+        if content is not None:
+            fields["content"] = expand_markdown_links(content, allowed_hosts=self._allowed_link_hosts)
+
+        if status is not None and status.strip():
+            fields["statusId"] = self._resolve_project_status_id(status)
+
+        if priority is not None:
+            prio = int(priority)
+            if not (0 <= prio <= 4):
+                raise ValueError("priority must be an integer 0..4")
+            fields["priority"] = prio
+
+        if start_date is not None:
+            cleaned_start = start_date.strip()
+            if cleaned_start or is_update:
+                fields["startDate"] = cleaned_start if cleaned_start else None
+
+        if target_date is not None:
+            cleaned_target = target_date.strip()
+            if cleaned_target or is_update:
+                fields["targetDate"] = cleaned_target if cleaned_target else None
+
+        if icon is not None:
+            cleaned_icon = icon.strip()
+            if cleaned_icon or is_update:
+                fields["icon"] = cleaned_icon if cleaned_icon else None
+
+        if color is not None:
+            cleaned_color = color.strip()
+            if cleaned_color or is_update:
+                fields["color"] = cleaned_color if cleaned_color else None
+
+        if is_update:
+            if not fields:
+                raise ValueError(
+                    "Provide at least one of name, description, content, status, priority, startDate, targetDate, icon, or color"
+                )
+            data = self.query(
+                """
+                mutation($id: String!, $input: ProjectUpdateInput!) {
+                  projectUpdate(id: $id, input: $input) {
+                    success
+                    project { id name description url priority startDate targetDate updatedAt status { id name type } }
+                  }
+                }
+                """,
+                {"id": resolved_project["id"], "input": fields},
+            )
+            payload = data.get("projectUpdate") or {}
+            if not payload.get("success") or not payload.get("project"):
+                raise LinearAPIError("projectUpdate returned success=false")
+            return payload["project"]
+
+        data = self.query(
+            """
+            mutation($input: ProjectCreateInput!) {
+              projectCreate(input: $input) {
+                success
+                project { id name description url priority startDate targetDate updatedAt status { id name type } }
+              }
+            }
+            """,
+            {"input": fields},
+        )
+        payload = data.get("projectCreate") or {}
+        if not payload.get("success") or not payload.get("project"):
+            raise LinearAPIError("projectCreate returned success=false")
+        return payload["project"]
+
     def _resolve_issue_uuid(self, issue_ref: str) -> str:
         cleaned = issue_ref.strip()
         if _is_uuid(cleaned):

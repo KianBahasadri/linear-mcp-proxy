@@ -159,6 +159,60 @@ class FakeLinearTransport:
                     }
                 }
             }
+        if "projectStatuses(first: 25)" in gql:
+            return {
+                "data": {
+                    "projectStatuses": {
+                        "nodes": [
+                            {"id": "pst-backlog", "name": "Backlog", "type": "backlog"},
+                            {"id": "pst-paused", "name": "Paused", "type": "backlog"},
+                            {"id": "pst-planned", "name": "Planned", "type": "planned"},
+                            {"id": "pst-prog", "name": "In Progress", "type": "started"},
+                            {"id": "pst-done", "name": "Completed", "type": "completed"},
+                        ]
+                    }
+                }
+            }
+        if "mutation($input: ProjectCreateInput!)" in gql:
+            inp = variables["input"]
+            return {
+                "data": {
+                    "projectCreate": {
+                        "success": True,
+                        "project": {
+                            "id": "proj-new-1",
+                            "name": inp["name"],
+                            "description": inp.get("description", ""),
+                            "url": "https://linear.app/kian/project/proj-new-1",
+                            "priority": inp.get("priority", 0),
+                            "startDate": inp.get("startDate"),
+                            "targetDate": inp.get("targetDate"),
+                            "updatedAt": "2026-12-11T13:55:00Z",
+                            "status": {"id": inp.get("statusId", "pst-backlog"), "name": "In Progress", "type": "started"},
+                        },
+                    }
+                }
+            }
+        if "mutation($id: String!, $input: ProjectUpdateInput!)" in gql:
+            inp = variables["input"]
+            return {
+                "data": {
+                    "projectUpdate": {
+                        "success": True,
+                        "project": {
+                            "id": variables["id"],
+                            "name": inp.get("name", "CISC 497"),
+                            "description": inp.get("description", "Coursework"),
+                            "url": "https://linear.app/kian/project/proj-course",
+                            "priority": inp.get("priority", 0),
+                            "startDate": inp.get("startDate"),
+                            "targetDate": inp.get("targetDate"),
+                            "updatedAt": "2026-12-11T13:56:00Z",
+                            "status": {"id": inp.get("statusId", "pst-prog"), "name": "Paused", "type": "backlog"},
+                        },
+                    }
+                }
+            }
         raise AssertionError(f"Unhandled GraphQL query: {gql}")
 
 
@@ -302,6 +356,7 @@ def test_mcp_lifecycle_tools_list_batch_links_todo_guard_and_chunked(live_server
     tools = json.loads(raw)["result"]["tools"]
     names = {t["name"] for t in tools}
     assert "batch_mutate_issues" in names
+    assert "upsert_project" in names
     assert all("delete" not in n for n in names)
     for t in tools:
         assert t["annotations"]["destructiveHint"] is False
@@ -434,3 +489,92 @@ def test_read_workspace_returns_issue_attachments_and_description_urls(live_serv
     ]
     issues_queries = [q for q, _ in live_server["transport"].calls if "issues(first: $first" in q]
     assert issues_queries and "attachments(first: 20) { nodes { title url } }" in issues_queries[0]
+
+
+def test_upsert_project_creates_updates_and_validates(live_server):
+    port = live_server["port"]
+    path = live_server["path"]
+    headers = {
+        "CF-Connecting-IP": "66.249.64.20",
+        "Cf-Access-Jwt-Assertion": live_server["jwt"],
+        "Content-Type": "application/json",
+    }
+    passcode = mint_passcode(live_server["priv_ec"], now_ms=int(live_server["now"] * 1000))
+
+    # Create project (single-team default, status resolution, server-side link expansion in content)
+    create_payload = json.dumps({
+        "jsonrpc": "2.0",
+        "id": 20,
+        "method": "tools/call",
+        "params": {
+            "name": "upsert_project",
+            "arguments": {
+                "passcode": passcode,
+                "name": "Long-Term Life",
+                "description": "Multi-year goals and Odyssey Plan prototypes.",
+                "content": "See [[Portal|onq:1173640]]",
+                "status": "In Progress",
+                "priority": 3,
+                "startDate": "2026-12-11",
+                "icon": "Compass",
+                "color": "#5E6AD2",
+            },
+        },
+    }).encode()
+    status, _, raw = _request(port, "POST", path, headers=headers, body=create_payload)
+    assert status == 200
+    res = json.loads(raw)["result"]
+    assert res["isError"] is False
+    created = json.loads(res["content"][0]["text"])
+    assert created["id"] == "proj-new-1"
+    assert created["name"] == "Long-Term Life"
+
+    proj_creates = [v["input"] for q, v in live_server["transport"].calls if "projectCreate" in q]
+    assert len(proj_creates) == 1
+    assert proj_creates[0]["teamIds"] == ["team-1"]
+    assert proj_creates[0]["statusId"] == "pst-prog"
+    assert proj_creates[0]["content"] == "See [Portal](https://onq.queensu.ca/d2l/home/1173640)"
+    assert proj_creates[0]["priority"] == 3
+    assert proj_creates[0]["startDate"] == "2026-12-11"
+    assert proj_creates[0]["icon"] == "Compass"
+    assert proj_creates[0]["color"] == "#5E6AD2"
+
+    # Update existing project by name (resolves project ID, clears targetDate, updates status)
+    update_payload = json.dumps({
+        "jsonrpc": "2.0",
+        "id": 21,
+        "method": "tools/call",
+        "params": {
+            "name": "upsert_project",
+            "arguments": {
+                "passcode": passcode,
+                "id": "CISC 497",
+                "status": "Paused",
+                "targetDate": "",
+            },
+        },
+    }).encode()
+    status, _, raw = _request(port, "POST", path, headers=headers, body=update_payload)
+    assert status == 200
+    res = json.loads(raw)["result"]
+    assert res["isError"] is False
+    proj_updates = [(v["id"], v["input"]) for q, v in live_server["transport"].calls if "projectUpdate" in q]
+    assert proj_updates == [("proj-course", {"statusId": "pst-paused", "targetDate": None})]
+
+    # Validation errors return clean MCP tool errors (isError=True)
+    for req_id, bad_args, expected_substr in (
+        (22, {"passcode": passcode}, "requires 'name'"),
+        (23, {"passcode": passcode, "name": "Too Long", "description": "x" * 256}, "<= 255"),
+        (24, {"passcode": passcode, "id": "CISC 497"}, "Provide at least one"),
+    ):
+        bad_payload = json.dumps({
+            "jsonrpc": "2.0",
+            "id": req_id,
+            "method": "tools/call",
+            "params": {"name": "upsert_project", "arguments": bad_args},
+        }).encode()
+        status, _, raw = _request(port, "POST", path, headers=headers, body=bad_payload)
+        assert status == 200
+        err_res = json.loads(raw)["result"]
+        assert err_res["isError"] is True
+        assert expected_substr in err_res["content"][0]["text"]

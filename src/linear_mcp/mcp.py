@@ -214,6 +214,45 @@ TOOLS: list[dict[str, Any]] = [
             "required": ["passcode", "issueId", "body"],
         },
     },
+    {
+        "name": "upsert_project",
+        "description": (
+            "Create a new Linear project (omit id) or update an existing project (pass id or exact project name). "
+            "Non-destructive: does not delete or archive projects. Supports [[Label|host|/path]] and shortcodes in "
+            "description/content."
+        ),
+        "annotations": {
+            "title": "Create or Update Linear Project",
+            "readOnlyHint": False,
+            "destructiveHint": False,
+            "idempotentHint": False,
+            "openWorldHint": False,
+        },
+        "inputSchema": {
+            "type": "object",
+            "properties": {
+                "passcode": PASSCODE_SCHEMA,
+                "id": {"type": "string", "description": "Existing project name or UUID to update; omit to create."},
+                "name": {"type": "string", "description": "Project name (required when creating)."},
+                "team": {"type": "string", "description": "Team key/name/UUID (optional on create if single team)."},
+                "description": {
+                    "type": "string",
+                    "description": "Short plain-text summary (<= 255 chars). Use content for the full Markdown overview.",
+                },
+                "content": {"type": "string", "description": "Full Markdown project overview."},
+                "status": {
+                    "type": "string",
+                    "description": "Project status name or UUID (e.g. Backlog, Planned, In Progress, Paused, Completed, Canceled).",
+                },
+                "priority": {"type": "integer", "minimum": 0, "maximum": 4},
+                "startDate": {"type": "string", "description": "YYYY-MM-DD or empty string to clear on update."},
+                "targetDate": {"type": "string", "description": "YYYY-MM-DD or empty string to clear on update."},
+                "icon": {"type": "string", "description": "Optional Linear icon name (e.g. Compass)."},
+                "color": {"type": "string", "description": "Optional hex color string (e.g. #5E6AD2)."},
+            },
+            "required": ["passcode"],
+        },
+    },
 ]
 
 
@@ -343,6 +382,20 @@ class McpHandler:
                 )
             elif name == "add_comment":
                 data = self._linear.add_comment(str(args.get("issueId", "")), str(args.get("body", "")))
+            elif name == "upsert_project":
+                data = self._linear.upsert_project(
+                    project_id=args.get("id"),
+                    name=args.get("name"),
+                    team=args.get("team"),
+                    description=args.get("description"),
+                    content=args.get("content"),
+                    status=args.get("status"),
+                    priority=args.get("priority"),
+                    start_date=args.get("startDate"),
+                    target_date=args.get("targetDate"),
+                    icon=args.get("icon"),
+                    color=args.get("color"),
+                )
             else:
                 return _tool_text_response(f"Unknown tool: {name}", is_error=True)
         except (ValueError, LinearAPIError) as exc:
